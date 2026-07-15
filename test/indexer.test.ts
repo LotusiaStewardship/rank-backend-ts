@@ -34,7 +34,18 @@ vi.mock('../util/functions', () => ({
 }))
 
 // Now safe to import
-import { Indexer } from '../lib/indexer'
+import {
+  Indexer,
+  TransactionRANK,
+  TransactionRNKC,
+  MempoolCacheEntry,
+} from '../lib/indexer'
+import {
+  SubscriptionManager,
+  Topic,
+  TopicCategory,
+  TopicCategorySocial,
+} from '../lib/push'
 import { FAUCET_MILESTONE_VOTES, FAUCET_DRIP_AMOUNTS } from '../util/constants'
 
 // ─── Helpers ────────────────────────────────────────────────────────────
@@ -264,5 +275,192 @@ describe('checkFaucetMilestone', () => {
     await (indexer as any).checkFaucetMilestone('test-payload', 0)
     expect(mockAdvanceFaucetMilestone).not.toHaveBeenCalled()
     expect(mockSignalWithStart).not.toHaveBeenCalled()
+  })
+})
+
+// ─── TopicCategorySocial - validateTopic ─────────────────────────────────
+
+describe('TopicCategorySocial validateTopic', () => {
+  it('accepts profileUpvoted topic', () => {
+    const topic =
+      `${TopicCategory.social}:${TopicCategorySocial.profileUpvoted}` as Topic
+    expect(SubscriptionManager.validateTopic(topic)).toBe(true)
+  })
+
+  it('accepts profileDownvoted topic', () => {
+    const topic =
+      `${TopicCategory.social}:${TopicCategorySocial.profileDownvoted}` as Topic
+    expect(SubscriptionManager.validateTopic(topic)).toBe(true)
+  })
+
+  it('accepts postUpvoted topic', () => {
+    const topic =
+      `${TopicCategory.social}:${TopicCategorySocial.postUpvoted}` as Topic
+    expect(SubscriptionManager.validateTopic(topic)).toBe(true)
+  })
+
+  it('accepts postDownvoted topic', () => {
+    const topic =
+      `${TopicCategory.social}:${TopicCategorySocial.postDownvoted}` as Topic
+    expect(SubscriptionManager.validateTopic(topic)).toBe(true)
+  })
+
+  it('accepts commentUpvoted topic', () => {
+    const topic =
+      `${TopicCategory.social}:${TopicCategorySocial.commentUpvoted}` as Topic
+    expect(SubscriptionManager.validateTopic(topic)).toBe(true)
+  })
+
+  it('accepts commentDownvoted topic', () => {
+    const topic =
+      `${TopicCategory.social}:${TopicCategorySocial.commentDownvoted}` as Topic
+    expect(SubscriptionManager.validateTopic(topic)).toBe(true)
+  })
+
+  it('rejects invalid social subcategory', () => {
+    const topic = `${TopicCategory.social}:99` as Topic
+    expect(SubscriptionManager.validateTopic(topic)).toBe(false)
+  })
+
+  it('rejects topic from different category', () => {
+    const topic =
+      `${TopicCategory.wallet}:${TopicCategorySocial.postUpvoted}` as Topic
+    expect(SubscriptionManager.validateTopic(topic)).toBe(false)
+  })
+})
+
+// ─── toNotification ─────────────────────────────────────────────────────
+
+describe('toNotification', () => {
+  function createTestIndexer() {
+    const mockState = {}
+    const mockDb = {}
+    const mockTemporal = { client: {} }
+    const mockSubscriptionManager = { on: vi.fn() }
+    const indexer = new (Indexer as any)({
+      state: mockState,
+      db: mockDb,
+      temporal: mockTemporal,
+      subscriptionManager: mockSubscriptionManager,
+      pubUri: 'mock-pub',
+      rpcUri: 'mock-rpc',
+    } as any)
+    return indexer
+  }
+
+  function makeRankOverrides(
+    overrides: Partial<TransactionRANK>,
+  ): TransactionRANK {
+    return {
+      txid: 'test-txid',
+      outIdx: 0,
+      sats: 1000n,
+      firstSeen: 1234567890n,
+      scriptPayload: 'test-voter',
+      sentiment: 'positive',
+      platform: 'lotusia',
+      profileId: 'test-profile',
+      ...overrides,
+    } as TransactionRANK
+  }
+
+  function makeRnkcOverrides(
+    overrides: Partial<TransactionRNKC>,
+  ): TransactionRNKC {
+    return {
+      txid: 'test-rnkc-txid',
+      outIdx: 0,
+      sats: 1000n,
+      firstSeen: 1234567890n,
+      scriptPayload: 'test-profile',
+      data: new Uint8Array(),
+      feeRate: 1,
+      inReplyToPlatform: 'lotusia',
+      ...overrides,
+    } as TransactionRNKC
+  }
+
+  it('sets topic to postUpvoted for RANK positive with postId', () => {
+    const indexer = createTestIndexer()
+    const rank = makeRankOverrides({
+      sentiment: 'positive',
+      postId: 'post-123',
+    })
+    const notification = indexer.toNotification({ ...rank, type: 'RANK' })
+    expect(notification.topic).toBe(
+      `${TopicCategory.social}:${TopicCategorySocial.postUpvoted}`,
+    )
+    expect(notification.title).toBe('You received an upvote')
+    expect(notification.body).toBe('You received an upvote on post post-123')
+  })
+
+  it('sets topic to profileUpvoted for RANK positive without postId', () => {
+    const indexer = createTestIndexer()
+    const rank = makeRankOverrides({ sentiment: 'positive' })
+    const notification = indexer.toNotification({ ...rank, type: 'RANK' })
+    expect(notification.topic).toBe(
+      `${TopicCategory.social}:${TopicCategorySocial.profileUpvoted}`,
+    )
+    expect(notification.title).toBe('You received an upvote')
+    expect(notification.body).toBe('Your profile received an upvote')
+  })
+
+  it('sets topic to postDownvoted for RANK negative with postId', () => {
+    const indexer = createTestIndexer()
+    const rank = makeRankOverrides({
+      sentiment: 'negative',
+      postId: 'post-456',
+    })
+    const notification = indexer.toNotification({ ...rank, type: 'RANK' })
+    expect(notification.topic).toBe(
+      `${TopicCategory.social}:${TopicCategorySocial.postDownvoted}`,
+    )
+    expect(notification.title).toBe('You received a downvote')
+    expect(notification.body).toBe('You received a downvote on post post-456')
+  })
+
+  it('sets topic to profileDownvoted for RANK negative without postId', () => {
+    const indexer = createTestIndexer()
+    const rank = makeRankOverrides({ sentiment: 'negative' })
+    const notification = indexer.toNotification({ ...rank, type: 'RANK' })
+    expect(notification.topic).toBe(
+      `${TopicCategory.social}:${TopicCategorySocial.profileDownvoted}`,
+    )
+    expect(notification.title).toBe('You received a downvote')
+    expect(notification.body).toBe('Your profile received a downvote')
+  })
+
+  it('handles RANK neutral sentiment', () => {
+    const indexer = createTestIndexer()
+    const rank = makeRankOverrides({ sentiment: 'neutral', postId: 'post-789' })
+    const notification = indexer.toNotification({ ...rank, type: 'RANK' })
+    expect(notification.title).toBe('Someone viewed your post')
+    expect(notification.body).toBe('Someone viewed your post post-789')
+  })
+
+  it('sets topic to commentUpvoted for RNKC with reply context', () => {
+    const indexer = createTestIndexer()
+    const rnkc = makeRnkcOverrides({
+      inReplyToProfileId: 'reply-profile',
+      inReplyToPostId: 'reply-post',
+    })
+    const notification = indexer.toNotification({ ...rnkc, type: 'RNKC' })
+    expect(notification.topic).toBe(
+      `${TopicCategory.social}:${TopicCategorySocial.commentUpvoted}`,
+    )
+    expect(notification.title).toBe('New comment on your post')
+    expect(notification.body).toContain('reply-post')
+    expect(notification.body).toContain('reply-profile')
+  })
+
+  it('sets topic to commentUpvoted for RNKC without reply context', () => {
+    const indexer = createTestIndexer()
+    const rnkc = makeRnkcOverrides({})
+    const notification = indexer.toNotification({ ...rnkc, type: 'RNKC' })
+    expect(notification.topic).toBe(
+      `${TopicCategory.social}:${TopicCategorySocial.commentUpvoted}`,
+    )
+    expect(notification.title).toBe('New comment on your post')
+    expect(notification.body).toContain('test-rnkc-txid')
   })
 })

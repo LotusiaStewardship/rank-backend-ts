@@ -14,6 +14,7 @@ import { RuntimeState } from './state'
 import {
   SubscriptionManager,
   Topic,
+  TopicCategory,
   TopicCategoryWallet,
   TopicCategoryStewardship,
   TopicCategorySystem,
@@ -686,7 +687,7 @@ export class Indexer extends EventEmitter {
     // Add RANK transactions to mempool cache for reconciliation
     // Also add profiles to queue for upserting
     if (processed.ranks) {
-      processed.ranks.forEach(rank => {
+      for (const rank of processed.ranks) {
         const outpoints = this.mempoolTxidIndex.get(rank.txid)
         if (outpoints) {
           outpoints.push(`${rank.txid}_${rank.outIdx}`)
@@ -698,7 +699,27 @@ export class Indexer extends EventEmitter {
           type: 'RANK',
         })
         this.addRankTransactionToProfileQueue(rank)
-      })
+        // Send notification for this RANK transaction
+        try {
+          const notification = this.toNotification({
+            ...rank,
+            type: 'RANK',
+          } as MempoolCacheEntry)
+          if (notification.topic) {
+            await this.subscriptionManager.sendNotificationToTopics({
+              topics: [notification.topic],
+              message: notification,
+            })
+          }
+        } catch (e) {
+          log([
+            ['nng', 'warn'],
+            ['action', 'sendNotification'],
+            ['rank', `${rank.txid}_${rank.outIdx}`],
+            ['message', `"${e.message}"`],
+          ])
+        }
+      }
     }
     // Add RNKC tx to mempool cache for reconciliation
     // Also add profiles to queue for upserting
@@ -716,24 +737,32 @@ export class Indexer extends EventEmitter {
         type: 'RNKC',
       })
       this.addRankCommentToProfileQueue(processed.rnkc)
+      // Send notification for this RNKC transaction
+      try {
+        const notification = this.toNotification({
+          ...processed.rnkc,
+          type: 'RNKC',
+        } as MempoolCacheEntry)
+        if (notification.topic) {
+          await this.subscriptionManager.sendNotificationToTopics({
+            topics: [notification.topic],
+            message: notification,
+          })
+        }
+      } catch (e) {
+        log([
+          ['nng', 'warn'],
+          ['action', 'sendNotification'],
+          ['rnkc', `${processed.rnkc.txid}_${processed.rnkc.outIdx}`],
+          ['message', `"${e.message}"`],
+        ])
+      }
     }
     // Upsert profiles to database and clear profile queue
     if (this.profileQueue.size > 0) {
       try {
         // Upsert profiles to database and clear profile queue
         await this.db.upsertProfiles(this.profileQueue)
-        // TODO: move this to the RANK/RNKC processing
-        // Or, add more metadata to the `Profile`/`Post` objects so
-        // that we can send informational notifications
-        //for (const [profileId, profile] of this.profileQueue) {
-        //  this.subscriptionManager.queueNotification({
-        //    topics: [],
-        //    message: {
-        //      title: 'New RANK transaction',
-        //      body: `New RANK transaction: ${tx.txid}`,
-        //    },
-        //  })
-        //}
         this.profileQueue.clear()
         // Check faucet milestones and update engagement for each distinct voter
         if (processed.ranks?.length > 0) {
@@ -1634,7 +1663,6 @@ export class Indexer extends EventEmitter {
    * @param tx `MempoolCacheEntry` object
    * @returns `PushNotification` object
    */
-  // TODO: need to complete this function
   private toNotification(tx: MempoolCacheEntry): PushNotification {
     const notification = {
       title: 'New Activity',
@@ -1647,26 +1675,54 @@ export class Indexer extends EventEmitter {
         switch (rank.sentiment) {
           case 'positive':
             notification.title = 'You received an upvote'
+            if (rank.postId) {
+              topic =
+                `${TopicCategory.social}:${TopicCategorySocial.postUpvoted}` as Topic
+              notification.body = `You received an upvote on post ${rank.postId}`
+            } else {
+              topic =
+                `${TopicCategory.social}:${TopicCategorySocial.profileUpvoted}` as Topic
+              notification.body = `Your profile received an upvote`
+            }
             break
           case 'negative':
             notification.title = 'You received a downvote'
+            if (rank.postId) {
+              topic =
+                `${TopicCategory.social}:${TopicCategorySocial.postDownvoted}` as Topic
+              notification.body = `You received a downvote on post ${rank.postId}`
+            } else {
+              topic =
+                `${TopicCategory.social}:${TopicCategorySocial.profileDownvoted}` as Topic
+              notification.body = `Your profile received a downvote`
+            }
             break
           case 'neutral':
             notification.title = 'Someone viewed your post'
+            notification.body = rank.postId
+              ? `Someone viewed your post ${rank.postId}`
+              : `Someone viewed your profile`
             break
         }
         notification.timestamp = Date.now()
-
-        notification.body = rank.postId
-          ? `on post ${rank.postId}`
-          : `on your profile`
+        notification.topic = topic
         break
       }
       // RNKC transaction
       case 'RNKC': {
         const rnkc = tx as TransactionRNKC
-        notification.title = 'New RNKC transaction'
-        notification.body = `New RNKC transaction: ${rnkc.txid}`
+        topic =
+          `${TopicCategory.social}:${TopicCategorySocial.commentUpvoted}` as Topic
+        notification.title = 'New comment on your post'
+        if (rnkc.inReplyToProfileId && rnkc.inReplyToPostId) {
+          notification.body = `New comment on post ${rnkc.inReplyToPostId} by profile ${rnkc.inReplyToProfileId}`
+        } else if (rnkc.inReplyToProfileId) {
+          notification.body = `New comment by profile ${rnkc.inReplyToProfileId}`
+        } else {
+          notification.body = `New comment transaction: ${rnkc.txid}`
+        }
+        notification.timestamp = Date.now()
+        notification.topic = topic
         break
       }
     }
