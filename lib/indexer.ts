@@ -752,26 +752,29 @@ export class Indexer extends EventEmitter {
             }
           }
           for (const [scriptPayload, { sats, count }] of voterSats) {
-            // TODO: the checkFaucetMilestone needs to be reworked to NOT query ALL transactions
-            // for a scriptPayload. Milestones should be another indexed field in WalletEngagement model
-            /* try {
-              await this.checkFaucetMilestone(scriptPayload)
-            } catch (e) {
-              log([
-                ['nng', 'warn'],
-                ['action', 'checkFaucetMilestone'],
-                ['scriptPayload', scriptPayload],
-                ['message', `"${e.message}"`],
-              ])
-            } */
-
             // Incrementally update WalletEngagement for this voter
             try {
-              await this.db.incrementWalletEngagementForVote(
-                scriptPayload,
-                sats,
-                count,
-              )
+              const engagementRecord =
+                await this.db.incrementWalletEngagementForVote(
+                  scriptPayload,
+                  sats,
+                  count,
+                )
+
+              // Check if the voter has reached a faucet milestone
+              try {
+                await this.checkFaucetMilestone(
+                  scriptPayload,
+                  engagementRecord.lifetimeVotes,
+                )
+              } catch (e) {
+                log([
+                  ['nng', 'warn'],
+                  ['action', 'checkFaucetMilestone'],
+                  ['scriptPayload', scriptPayload],
+                  ['message', `"${e.message}"`],
+                ])
+              }
             } catch (e) {
               log([
                 ['nng', 'warn'],
@@ -1682,8 +1685,12 @@ export class Indexer extends EventEmitter {
    *   - Milestone 4: 10 votes
    *
    * @param scriptPayload - The voter's scriptPayload
+   * @param totalVotes - The voter's total lifetime RANK votes (from WalletEngagement.lifetimeVotes)
    */
-  private async checkFaucetMilestone(scriptPayload: string): Promise<void> {
+  private async checkFaucetMilestone(
+    scriptPayload: string,
+    totalVotes: number,
+  ): Promise<void> {
     // Look up the faucet claim for this wallet
     const claim = await this.db.getFaucetClaim(scriptPayload)
     if (!claim) return // No faucet claim — not a referred user
@@ -1698,9 +1705,6 @@ export class Indexer extends EventEmitter {
 
     const requiredVotes = FAUCET_MILESTONE_VOTES[nextMilestoneIndex]
     const dripAmount = FAUCET_DRIP_AMOUNTS[nextMilestoneIndex]
-
-    // Count the user's total RANK votes
-    const totalVotes = await this.db.countRankTxsByScriptPayload(scriptPayload)
 
     // Check if the user has reached the next milestone
     if (totalVotes >= requiredVotes) {
