@@ -174,7 +174,7 @@ function createIndexer(): any {
 
 // ─── Tests ──────────────────────────────────────────────────────────────
 
-describe('split marker transactions (DEV-464)', () => {
+describe('split marker transactions', () => {
   it('round-trips a marker transaction through the xpi-ts 0.5.0 decoder', () => {
     const tx = buildMarkerOnlyTx()
     const marker = tx.outputs[tx.outputs.length - 1]
