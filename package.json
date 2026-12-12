@@ -48,6 +48,7 @@
     "@temporalio/client": "1.11.7",
     "@temporalio/worker": "1.11.7",
     "@temporalio/workflow": "1.11.7",
+    "buffer": "^6.0.3",
     "dotenv": "16.6.1",
     "dotenv-cli": "8.0.0",
     "express": "4.22.1",
@@ -56,6 +57,6 @@
     "lotus-nng-client": "file:submodules/lotus-nng-client",
     "nanomsg": "file:submodules/lotus-nng-client/submodules/nanomsg",
     "web-push": "3.6.7",
-    "xpi-ts": "0.4.1"
+    "xpi-ts": "0.5.0"
   }
 }

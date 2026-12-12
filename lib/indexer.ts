@@ -46,7 +46,7 @@ import * as NNGInterface from 'lotus-nng-client/lib/nng-interface'
 import { ERR } from '../util/constants'
 import { log, type LogEntry } from '../util/functions'
 import config from '../config'
-import type { Buffer } from 'buffer/'
+import type { Buffer } from 'buffer'
 
 /**
  * Output data specific to RANK transactions
@@ -1108,6 +1108,12 @@ export class Indexer extends EventEmitter {
         // outIdx 1 and 2 may be valid RANK outputs, so we process those here
         for (let i = 1; i < MAX_OP_RETURN_OUTPUTS; i++) {
           const output = tx.outputs[i]
+          // ADR 004 split marker: the last output may carry value -2 on the
+          // marker P2PKH script. It has no RANK/Lokad payload, and its
+          // negative value must never reach any sats sum, so stop here.
+          if (output && output.satoshis < 0) {
+            break
+          }
           const scriptProcessor = this.validateOutputScript(
             output?.script?.toBuffer(),
           )
@@ -1180,18 +1186,22 @@ export class Indexer extends EventEmitter {
    * @returns `ScriptProcessor` object or `null` if invalid
    */
   private validateOutputScript(
-    script: Buffer | undefined,
+    script: Buffer | ReturnType<Script['toBuffer']> | undefined,
   ): ScriptProcessor | null {
     if (!script) {
       return null
     }
+    // xpi-ts's published types use the `buffer` package's Buffer class,
+    // which is structurally incompatible with Node's generic
+    // `Buffer<ArrayBufferLike>`; bridge the two worlds once here.
+    const scriptBuffer = script as ReturnType<Script['toBuffer']>
     // Check if the output script is OP_RETURN
-    if (!isOpReturn(script)) {
+    if (!isOpReturn(scriptBuffer)) {
       return null
     }
     // Create a ScriptProcessor to validate the output script
     try {
-      const processor = new ScriptProcessor(script)
+      const processor = new ScriptProcessor(scriptBuffer)
       // TODO: add more validation here as needed
       //
       return processor
