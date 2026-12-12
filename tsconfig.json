@@ -2,7 +2,9 @@
   "exclude": [
     "submodules",
     "node_modules",
-    "test.ts"
+    "test.ts",
+    "test",
+    "vitest.config.ts"
   ],
   "compilerOptions": {
     "rootDirs": [

@@ -151,12 +151,12 @@ export enum TopicCategorySystem {
   'maintenance',
 }
 export enum TopicCategorySocial {
-  //'profileUpvoted',
-  //'profileDownvoted',
+  'profileUpvoted',
+  'profileDownvoted',
   'postUpvoted',
-  //'postDownvoted',
-  //'commentUpvoted',
-  //'commentDownvoted',
+  'postDownvoted',
+  'commentUpvoted',
+  'commentDownvoted',
 }
 /**
  * SubscriptionManager class for managing push subscriptions.
@@ -207,7 +207,12 @@ export class SubscriptionManager extends EventEmitter {
         }
       case TopicCategory.social.toString():
         switch (subcategory) {
+          case TopicCategorySocial.profileUpvoted.toString():
+          case TopicCategorySocial.profileDownvoted.toString():
           case TopicCategorySocial.postUpvoted.toString():
+          case TopicCategorySocial.postDownvoted.toString():
+          case TopicCategorySocial.commentUpvoted.toString():
+          case TopicCategorySocial.commentDownvoted.toString():
             return true
           default:
             return false
