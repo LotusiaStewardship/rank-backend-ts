@@ -57,6 +57,6 @@
     "lotus-nng-client": "file:submodules/lotus-nng-client",
     "nanomsg": "file:submodules/lotus-nng-client/submodules/nanomsg",
     "web-push": "3.6.7",
-    "xpi-ts": "file:../xpi-ts-dev-457"
+    "xpi-ts": "0.5.0"
   }
 }
