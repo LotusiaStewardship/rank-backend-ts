@@ -1,0 +1,8 @@
+node_modules
+.output
+.git
+scratch
+*.log
+.env*
+Dockerfile
+.dockerignore
