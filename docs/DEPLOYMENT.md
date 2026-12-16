@@ -34,7 +34,7 @@ Never push an image that has not passed this gate.
 - `ENTRYPOINT ["npm", "start", "--"]` with `CMD ["/nng/pub.pipe", "/nng/rpc.pipe"]`. The two CMD entries are the NNG pipe paths, passed as arguments to `npm start`. Override CMD per deployment to point at different pipes; no rebuild needed.
 - `VOLUME /nng` holds the NNG pipes shared with `lotusd`.
 - `STOPSIGNAL SIGINT`; the process shuts down gracefully on `SIGINT`.
-- The container runs as `${APP_UID}` (default `10605`).
+- The container runs as the `APP_UID` build argument's UID (default `10605`); it is baked in at build time, not an environment variable.
 
 ## Deploying
 
