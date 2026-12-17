@@ -7,7 +7,7 @@
 
 This repository is a **SINGLE** with a **library** archetype (confidence: medium). Primary languages: typescript (69), javascript (17), markdown (20), sql (1). 101 files, ~20,066 lines.
 
-**Verdict:** 5 findings — 0 BLOCKER, 3 HIGH, 2 MEDIUM, 0 LOW. 4 remediation phases.
+**Verdict:** 3 findings — 0 BLOCKER, 2 HIGH, 1 MEDIUM, 0 LOW. 3 remediation phases.
 
 ## 2. Scope and method
 
@@ -15,17 +15,15 @@ This repository is a **SINGLE** with a **library** archetype (confidence: medium
 - **Import graph method:** `regex-import-scan (ts)`. Cycles are exact within the resolved graph; unresolved dynamic imports are not counted.
 - **Hotspots:** git churn (commit count per file) × lexical complexity proxy (branch keywords / 4), window last 200 commits. Complexity is a lexical proxy, not a parser metric.
 - **Not measured:** runtime behaviour, test *quality*, semantic correctness, security beyond secret-shaped filenames, and anything requiring compilation.
-- **Commit range:** 118 commits on `maff1989/ci-verify-contract-and-governance`.
+- **Commit range:** 119 commits on `maff1989/ci-verify-contract-and-governance`.
 
 ## 3. What was wrong
 
 | ID | Severity | Property | Finding | Evidence |
 | --- | --- | --- | --- | --- |
 | RB006 | HIGH | enforcement | Git hooks exist only in the local clone | `.git/hooks/commit-msg` — hook exists only in the local clone and is not tracked<br/>`.git/hooks/pre-commit` — hook exists only in the local clone and is not tracked |
-| RB028 | HIGH | verification | Documented command does not resolve | `AGENTS.md` — `../xpi-ts-dev-457` — binary "../xpi-ts-dev-457" not found<br/>`AGENTS.md` — `../prisma/prisma-client-js` — binary "../prisma/prisma-client-js" not found |
 | RB031 | HIGH | verification | Documented path claim does not resolve | `CONTRIBUTING.md:25` — `node_modules/` — path does not exist<br/>`CONTRIBUTING.md:43` — `node_modules/` — path does not exist |
 | RB014 | MEDIUM | shape | Nested git repositories inside the tree | `.` — 1 nested git repositories |
-| RB025 | MEDIUM | convention | AGENTS.md is missing or does not earn its place | `AGENTS.md` — 480 words: ceiling is 400; every extra line competes with the task and non-discoverable facts only belong here |
 
 ## 4. What to fix, and why
 
@@ -41,18 +39,6 @@ This repository is a **SINGLE** with a **library** archetype (confidence: medium
 - `.git/hooks/commit-msg` — hook exists only in the local clone and is not tracked
 - `.git/hooks/pre-commit` — hook exists only in the local clone and is not tracked
 - `.git/hooks/prepare-commit-msg` — hook exists only in the local clone and is not tracked
-
-### RB028 — Documented command does not resolve
-
-**Severity:** HIGH · **Property broken:** verification · **Effort:** S · **Risk:** low
-
-**What to do.** Either make the command real (add the recipe/script, install the tool) or delete the line. Then re-run `verify-instructions` to confirm every documented command resolves or is an expected bootstrapper. For path claims, see RB031.
-
-**Why.** An agent follows the commands it is given. A documented command whose script, recipe, or binary does not exist is not documentation drift — it is an instruction that fails at the moment of use, in every session, for every agent.
-
-**Evidence.**
-- `AGENTS.md` — `../xpi-ts-dev-457` — binary "../xpi-ts-dev-457" not found
-- `AGENTS.md` — `../prisma/prisma-client-js` — binary "../prisma/prisma-client-js" not found
 
 ### RB031 — Documented path claim does not resolve
 
@@ -80,21 +66,9 @@ This repository is a **SINGLE** with a **library** archetype (confidence: medium
 **Evidence.**
 - `.` — 1 nested git repositories
 
-### RB025 — AGENTS.md is missing or does not earn its place
-
-**Severity:** MEDIUM · **Property broken:** convention · **Effort:** S · **Risk:** low
-
-**What to do.** If AGENTS.md is absent, create it from the repo-blueprint template. Otherwise rewrite to three blocks: Commands (executable), Non-obvious facts (non-discoverable only), Boundaries (always / ask first / never), and keep the file at or under 400 words. State one concrete, imperative, artifact-checkable behavior per rule; avoid vague qualifiers and conditional phrasing. Delete every line the agent could learn from one directory listing.
-
-**Why.** Instruction compliance is uneven and wording-dependent: in a real ACF corpus, 54.4% of observable instructions were followed in every applicable commit while 37.3% were followed in none (2611.13709), and conditional wording is followed less often than prescriptive or explanatory wording (2611.04367). A directory map, an oversized file, or a missing boundary section adds cost without making a rule actionable.
-
-**Evidence.**
-- `AGENTS.md` — 480 words: ceiling is 400; every extra line competes with the task and non-discoverable facts only belong here
-
 ## 5. Expected result
 
 **After 2. Make verification possible:**
-- `verify-instructions` reports 0 missing commands: every documented command resolves or is an expected bootstrapper.
 - `verify-instructions` reports 0 missing paths: every path claim in the instruction docs resolves or is marked as a goal.
 
 **After 4. Make it enforced:**
@@ -103,15 +77,11 @@ This repository is a **SINGLE** with a **library** archetype (confidence: medium
 **After 5. Fix the shape:**
 - Each directory that looks like a repo is reachable from exactly one manifest.
 
-**After 6. Document and record:**
-- AGENTS.md has a Commands block, a Non-obvious-facts block, and a Boundaries triple, is at or under 400 words, and nothing else.
-
 ## 6. Benefits
 
 - **enforcement:** Rules stop depending on memory. What the repository claims and what it enforces become the same thing, on every machine and in every agent session.
 - **verification:** A change can be checked without a human. Review time shifts from 'is this right?' to 'is this the right change?', and regressions surface at commit time instead of in production.
 - **shape:** Repository boundaries match release boundaries, so cross-repo changes become provable instead of remembered.
-- **convention:** Diffs become reviewable. Consistent formatting and file conventions mean review comments are about design rather than noise.
 
 These are falsifiable: each is demonstrated by the verification in §5, and each stops being true if the enforcement disappears. That is what §8 checks.
 
@@ -123,7 +93,6 @@ Nothing later is measurable until there is one command that proves a change. Eve
 
 | Step | Action | Fixes | Effort | Risk |
 | --- | --- | --- | --- | --- |
-| S-RB028 | Either make the command real (add the recipe/script, install the tool) or delete the line. Then re-run `verify-instructions` to confirm every documented command resolves or is an expected bootstrapper. For path claims, see RB031. | RB028 | S | low |
 | S-RB031 | Correct the path if the file moved, or mark the line as a Goal if it is aspirational. Re-run `verify-instructions` and confirm every documented path resolves or is marked as a goal. | RB031 | S | low |
 
 ### 2. 4. Make it enforced
@@ -141,14 +110,6 @@ Repository boundaries are the most expensive thing to change later, so they come
 | Step | Action | Fixes | Effort | Risk |
 | --- | --- | --- | --- | --- |
 | S-RB014 | Declare each nested repository in a workspace manifest, gitignore the directories, and treat the container as a map rather than a project. | RB014 | M | medium |
-
-### 4. 6. Document and record
-
-Documentation is written last so it describes the repository as fixed, not as it was found. For AgentiveStack, populate the context map, the glossary, and the per-context contracts, then remove the seed markers.
-
-| Step | Action | Fixes | Effort | Risk |
-| --- | --- | --- | --- | --- |
-| S-RB025 | If AGENTS.md is absent, create it from the repo-blueprint template. Otherwise rewrite to three blocks: Commands (executable), Non-obvious facts (non-discoverable only), Boundaries (always / ask first / never), and keep the file at or under 400 words. State one concrete, imperative, artifact-checkable behavior per rule; avoid vague qualifiers and conditional phrasing. Delete every line the agent could learn from one directory listing. | RB025 | S | low |
 
 ## 8. Verification
 
@@ -179,7 +140,7 @@ _None._
 | Hooks tracked | — |
 | Agent tooling in tree | — |
 | Nested git repos | 1 |
-| AGENTS.md | 480 words · boundaries yes · commands yes · verified 2026-12-17 |
+| AGENTS.md | 397 words · boundaries yes · commands yes · verified 2026-12-17 |
 | CLAUDE.md | absent |
 | MCP surface | none declared in-repo |
 
