@@ -21,46 +21,40 @@ Last verified: 2026-12-17
 ## Non-obvious facts
 
 <!-- Add facts a careful reader of the code would still get wrong. -->
-- The committed lockfile records `xpi-ts` as a link to `../xpi-ts-dev-457`,
-  a checkout that does not exist. `npm ci` exits 0 but leaves a dangling
-  symlink; build and test fail on any fresh clone until the registry restore
-  runs (`npm install --no-save xpi-ts@0.5.0`, automated in CI).
+- The lockfile links xpi-ts to ../xpi-ts-dev-457, a nonexistent checkout;
+  `npm ci` leaves a dangling symlink and fresh clones fail to build until
+  the registry restore runs (`npm install --no-save xpi-ts@0.5.0`, automated
+  in CI).
 - The build imports the generated Prisma client from
-  `../prisma/prisma-client-js`; `npm run verify` generates it, but a bare
-  `npm run build:dev` on a fresh tree fails without it.
-- The `submodules/lotus-nng-client` submodule is public; a fresh clone needs
-  the SSH-to-HTTPS rewrite CI uses
-  (`git config --global url."https://github.com/".insteadOf "git@github.com:"`).
-- A known import cycle runs `authCache → database → engagement → indexer →
-  push → temporal` (see REPO.md); check it before wiring new cross-module
-  dependencies.
-- Accepted finding: `submodules/lotus-nng-client` is a declared submodule
-  (.gitmodules), so the nested-repository shape is deliberate · owner:
-  Steward.
+  ../prisma/prisma-client-js; generate it before a bare build on a fresh
+  tree.
+- Fresh clones need the SSH-to-HTTPS rewrite for the lotus-nng-client
+  submodule (same as CI).
+- A known import cycle runs authCache → database → engagement → indexer →
+  push → temporal (see REPO.md); check it before wiring cross-module deps.
+- Accepted: the nested repository is a declared submodule (.gitmodules),
+  deliberate · owner: Steward.
 
 ## Boundaries
 
 - Always: run `npm run verify` before finishing; add a test that fails
   without the change.
-- Ask first: dependency additions, Prisma schema changes, lockfile changes
-  (the xpi-ts link), CI config, anything in `.github/`.
+- Ask first: dependency additions, Prisma schema changes, lockfile changes,
+  CI config, anything in `.github/`.
 - Never: commit `.env*` or secrets; edit the generated Prisma client.
 
 ## Goals
 
-- Re-land the registry resolution for `xpi-ts` in `package-lock.json` so the
-  CI repair step becomes a no-op (PRs #109/#110 attempted this; their merge
-  commits are not ancestors of master).
+- (none yet)
 
 ## AgentiveStack workflow
 
-Use the AgentiveStack skills when working in this repository: `spec` then `domain` before building;
-`holistic` and `architect` when a change crosses a boundary or the design is unclear;
-`tdd` to implement; `qa` to file bugs. `slice` is opt-in: use it only
-when the work needs vertical planning.
-
-The shared model lives in `docs/CONTEXT_MAP.md`, `docs/UBIQUITOUS_LANGUAGE.md`,
-and each context's contract under `docs/contexts/`. Update them in the same change that changes a term, boundary, or contract.
+AgentiveStack order: `spec`, then `domain` before building; `tdd` to
+implement; `qa` to file bugs; `holistic`/`architect` when a change crosses a
+boundary or the design is unclear; `slice` is opt-in. The shared model lives
+in `docs/CONTEXT_MAP.md`, `docs/UBIQUITOUS_LANGUAGE.md`, and
+`docs/contexts/`; update them in the same change that changes a term or
+contract.
 
 ## Structure
 
