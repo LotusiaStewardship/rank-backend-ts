@@ -10,7 +10,7 @@ The recipe uses the `# syntax=docker/dockerfile:1` directive, so BuildKit is req
 docker build -t lotusia/rank_backend_ts:<version> .
 ```
 
-The build needs no database, no secrets, and no compiler toolchain. The Prisma client is regenerated from `schema.prisma` by `npx prisma generate` inside the build; generate reads the schema and emits code and never connects to a database. Historically the recipe ran a build-time `prisma db push` against a build-time database; that step was removed on 2026-12-16 so a build cannot touch any database.
+The build needs no database, no secrets, and no compiler toolchain. The Prisma client is regenerated from `schema.prisma` by `npx prisma generate` inside the build; generate reads the schema and emits code and never connects to a database. The recipe never runs `prisma db push`: schema sync happens at deploy time (see below).
 
 The build context must contain the checked-out submodules (`git clone --recurse-submodules`, or `git submodule update --init --recursive` in an existing checkout). `COPY . .` carries `submodules/` into the image, and npm resolves the `lotus-nng-client` and `nanomsg` file dependencies from that directory by symlink.
 
@@ -25,7 +25,7 @@ Two build arguments parameterize infrastructure-specific values. The defaults re
 
 ## The bundle gate (mandatory)
 
-Named after the 2026-12-16 incident, where an image shipped with no bundle inside. Before anything is tagged or pushed, this must succeed:
+An image must never ship without its entry bundle. Before anything is tagged or pushed, this must succeed:
 
 ```bash
 docker run --rm --entrypoint ls <image> /app/.output/index.js
@@ -71,8 +71,8 @@ In order:
 5. `init=nng status=subscribed`
 6. `init=api status=connected httpServer=listening`
 
-An `IDX_BLOCKS_SYNC` error during sync is evidence of a decode bug: stop, capture the full logs, and never blind-restart through it. A Temporal connect warning degrades workflow-backed features, but the indexer and API keep running (documented from the 2026-12-16 boot).
+An `IDX_BLOCKS_SYNC` error during sync is evidence of a decode bug: stop, capture the full logs, and never blind-restart through it. A Temporal connect warning degrades workflow-backed features, but the indexer and API keep running.
 
 ## Build host
 
-The build host is TeamCity. It is read-only for agents; the pipeline configuration lives server-side.
+The image is built by the project's TeamCity pipeline; the pipeline configuration lives outside this repository.

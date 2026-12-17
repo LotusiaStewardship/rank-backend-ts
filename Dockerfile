@@ -2,12 +2,11 @@
 # Production image recipe for rank-backend-ts. See docs/DEPLOYMENT.md.
 # The TeamCity pipeline builds from this file.
 #
-# History: reconstructed 2026-12-16 (DEV-740) from the layer history of the
-# image that shipped broken that day, then generalized per the Steward's
-# rulings: prisma generate replaces the build-time db push (the build needs no
-# database; schema sync is an explicit deploy-time step), the node base and
-# runtime uid are ARG-parameterized, and the NNG pipe paths moved from
-# ENTRYPOINT into CMD so deployments can override them without a rebuild.
+# The build needs no database and no secrets: the prisma client is
+# regenerated from schema.prisma, and schema sync is an explicit deploy-time
+# step. The node base image and the runtime uid are ARG-parameterized, and
+# the NNG pipe paths live in CMD so deployments can override them without a
+# rebuild.
 ARG NODE_VERSION=24.22.3
 
 FROM node:${NODE_VERSION}-bookworm
