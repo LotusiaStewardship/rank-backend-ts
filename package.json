@@ -4,6 +4,7 @@
   "description": "Core backend services implementing the Lotus RANK protocol",
   "main": ".output/index.js",
   "scripts": {
+    "verify": "npx prisma generate && npm run build:dev && npm test",
     "test": "vitest run",
     "test:watch": "vitest",
     "build:dev": "rm -rf .output && tspc",

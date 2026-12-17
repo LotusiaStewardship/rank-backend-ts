@@ -45,9 +45,7 @@ jobs:
           if [ -L node_modules/xpi-ts ] && [ ! -e node_modules/xpi-ts ]; then
             npm install --no-save xpi-ts@0.5.0
           fi
-      - name: Generate Prisma client
-        run: npx prisma generate
-      - name: Build
-        run: npm run build:dev
-      - name: Test
-        run: npm test
+      - name: Verify
+        # One definition of green: Prisma client, build, tests — the same
+        # command contributors run locally (RB003).
+        run: npm run verify
