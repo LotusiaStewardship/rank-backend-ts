@@ -469,9 +469,9 @@ Retrieve a specific post.
 
 ---
 
-### GET /:platform/:profileId/:postId/:scriptPayload
+### GET /:platform/:profileId/:postId?scriptPayload=<scriptPayload>
 
-Retrieve a post with voter metadata (requires authentication).
+Retrieve a post with voter metadata. The wallet's `scriptPayload` is passed as a query parameter; without it, the same endpoint returns the base post.
 
 **Parameters:**
 | Name | Type | Required | Description |
@@ -479,14 +479,15 @@ Retrieve a post with voter metadata (requires authentication).
 | platform | ScriptChunkPlatformUTF8 | Yes | Social media platform |
 | profileId | string | Yes | Profile identifier |
 | postId | string | Yes | Post identifier |
-| scriptPayload | string | Yes | P2PKH script payload (20-byte hex) |
+| scriptPayload | string (query) | No | P2PKH script payload (20-byte hex); includes Vote-to-Reveal `postMeta` in the response |
 
-**Headers:**
-| Name | Value |
-|------|-------|
-| Authorization | `BlockDataSig blockhash=<hash>, blockheight=<height>` |
+**Returns:** `PostAPI` (with `postMeta` field when `scriptPayload` is provided)
 
-**Returns:** `PostAPI` (with `postMeta` field)
+**Example:**
+
+```http
+GET /api/v1/twitter/elonmusk/123456?scriptPayload=<scriptPayload>
+```
 
 ---
 
