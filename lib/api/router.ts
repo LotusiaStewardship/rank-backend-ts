@@ -272,8 +272,10 @@ export class API extends EventEmitter {
 
     this.app = express()
     this.app.use(json())
-    this.app.use('/api/v1', this.router)
 
+    // The rate limiter must run before the API router: route handlers end
+    // the response without calling next(), so middleware mounted after the
+    // router never executes.
     this.app.use(
       rateLimit({
         windowMs: config.api.rateLimitWindowMinutes * 60 * 1000,
@@ -284,6 +286,7 @@ export class API extends EventEmitter {
         handler: sendRateLimitExceededJSON,
       }),
     )
+    this.app.use('/api/v1', this.router)
   }
 
   async init() {
