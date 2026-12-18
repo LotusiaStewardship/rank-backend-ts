@@ -20,13 +20,30 @@ This document describes the HTTP API endpoints provided by the Rank Backend serv
 
 ## Authentication
 
-Certain endpoints require authentication via a `BlockDataSig` scheme. The authorization header must include:
+Certain endpoints require an `Authorization` header. The header value is a base64-encoded string that decodes to `<authData JSON>:::<signature>`:
 
 ```
-Authorization: BlockDataSig blockhash=<hash>, blockheight=<height>
+Authorization: <base64(<authData JSON>:::<signature>)>
 ```
 
-Authenticated endpoints will return a `401 Unauthorized` with an authentication challenge if credentials are invalid or missing.
+`authData` is a JSON object:
+
+```typescript
+{
+  instanceId: string // 64-char hex extension instance identifier
+  scriptPayload: string // P2PKH script payload (20-byte hex)
+  blockhash: string // Current chain checkpoint block hash
+  blockheight: string // Current chain checkpoint block height, as a string
+}
+```
+
+`signature` is a message signature over the `authData` JSON string, made with the key that owns `scriptPayload`. `blockhash` and `blockheight` must match the server's current chain checkpoint and the signature must verify against the address derived from `scriptPayload`, or the request is rejected.
+
+Unauthenticated requests receive a `401 Unauthorized` with an authentication challenge naming the expected checkpoint:
+
+```
+WWW-Authenticate: BlockDataSig blockhash=<hash> blockheight=<height>
+```
 
 ---
 
@@ -585,7 +602,7 @@ Retrieve wallet activity (requires authentication).
 **Headers:**
 | Name | Value |
 |------|-------|
-| Authorization | `BlockDataSig blockhash=<hash>, blockheight=<height>` |
+| Authorization | `<base64 auth payload>` (see [Authentication](#authentication)) |
 
 **Returns:** `VoterActivityAPI[]`
 
@@ -606,7 +623,7 @@ Retrieve wallet activity summary (requires authentication).
 **Headers:**
 | Name | Value |
 |------|-------|
-| Authorization | `BlockDataSig blockhash=<hash>, blockheight=<height>` |
+| Authorization | `<base64 auth payload>` (see [Authentication](#authentication)) |
 
 **Returns:** `VoterActivitySummary[]`
 
