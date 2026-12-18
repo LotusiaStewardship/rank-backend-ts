@@ -123,6 +123,12 @@ If no CLI args are provided, defaults are:
 
 ---
 
+## Building and deploying
+
+The production image builds from the repository `Dockerfile` with no database and no secrets needed. Before tagging or pushing an image, it must pass the bundle gate: `docker run --rm --entrypoint ls <image> /app/.output/index.js`. The full recipe, runtime contract, and reference deployment config live in [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md). Deployments must keep the Temporal workflows bundle bind-mounted over `/app/.output/lib/temporal/workflows.js` (the repository build emits only an empty stub there).
+
+---
+
 ## Environment variables
 
 Configured via `.env` (see `.env.example` in local checkout).

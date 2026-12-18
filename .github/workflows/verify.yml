@@ -1,0 +1,51 @@
+name: verify
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" fetch --depth 1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+          # Submodule URLs use SSH; rewrite to HTTPS for the runner. The
+          # submodule repositories are public, so no credentials are needed.
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --recursive
+      - name: Ensure Node 24
+        run: |
+          major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+          if [ "$major" -lt 24 ]; then
+            NODE_VERSION=24.22.2
+            curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" -o /tmp/node.tar.xz
+            tar -xJf /tmp/node.tar.xz -C /tmp
+            echo "/tmp/node-v${NODE_VERSION}-linux-x64/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Install dependencies
+        run: npm ci
+      - name: Restore xpi-ts from the registry
+        run: |
+          # The committed lockfile records xpi-ts as a local link to a checkout
+          # that does not exist on the runner. Replace the dangling link with
+          # the published 0.5.0 tarball so the build and tests run against the
+          # same version. This is a no-op once the lockfile resolves xpi-ts
+          # from the registry.
+          if [ -L node_modules/xpi-ts ] && [ ! -e node_modules/xpi-ts ]; then
+            npm install --no-save xpi-ts@0.5.0
+          fi
+      - name: Verify
+        # One definition of green: Prisma client, build, tests — the same
+        # command contributors run locally (RB003).
+        run: npm run verify
