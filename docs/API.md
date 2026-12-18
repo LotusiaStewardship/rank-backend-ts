@@ -822,7 +822,3 @@ The API integrates with Temporal for background workflow execution. The followin
 
 - Maximum page size: 40 items
 - Values > 40 are clamped to 40
-
----
-
-_Generated from `/home/matthew/Documents/Code/rank-backend-ts/lib/api.ts`_
