@@ -685,23 +685,27 @@ Content-Type: application/json
 
 ---
 
-### POST /instance/register (Not Implemented)
+### POST /instance
 
-Register a new extension instance. Currently commented out.
+Register an extension instance.
 
 **Request Body:**
 
 ```typescript
 {
-  instanceId: string // 64-char hex
+  instanceId: string // 64-char hex; must equal SHA-256 hex of `${runtimeId}:${startTime}:${nonce}` with a four-zero prefix
   createdAt: string // ISO date string
   runtimeId: string
-  startTime: string
-  nonce: number
-  scriptPayload: string // 20-byte hex
-  signature: string // Message signature
+  startTime: string // ISO date string
+  nonce: number // integer
+  scriptPayload: string // 20-byte hex P2PKH
+  signature: string // Message signature over instanceId, made with the scriptPayload key
 }
 ```
+
+The server recomputes `instanceId` from `runtimeId`, `startTime`, and `nonce` and rejects mismatches; `signature` must verify against the address derived from `scriptPayload`.
+
+**Returns:** `200 OK` echoing the request body on success; `400 Bad Request` with `{ error, params }` on validation or signature failure.
 
 ---
 
