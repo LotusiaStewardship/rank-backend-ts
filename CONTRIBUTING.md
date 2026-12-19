@@ -46,6 +46,12 @@ Both run in CI on every pull request and on `master`. The build emits to
 
 ## Pull requests
 
-Small, reviewed for design before style. The repository owner opens the PR
-and merges; contributors never push to `master` directly. PR titles follow
-the repo convention: `rank-backend-ts: <summary>`.
+- Push the card branch and open a PR into its target base: the feature branch
+  when one exists, otherwise the default branch. The PR title carries the card
+  key (`LOTU-12: <summary>`).
+- PR CI must be green at the reviewed head; the review gate and the readiness
+  check must pass before the owner reviews.
+- The owner reviews and merges. Never push the default branch, merge, rebase a
+  pushed branch, or force-push.
+
+Small, reviewed for design before style.
