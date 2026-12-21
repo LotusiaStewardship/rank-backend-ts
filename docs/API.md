@@ -20,13 +20,30 @@ This document describes the HTTP API endpoints provided by the Rank Backend serv
 
 ## Authentication
 
-Certain endpoints require authentication via a `BlockDataSig` scheme. The authorization header must include:
+Certain endpoints require an `Authorization` header. The header value is a base64-encoded string that decodes to `<authData JSON>:::<signature>`:
 
 ```
-Authorization: BlockDataSig blockhash=<hash>, blockheight=<height>
+Authorization: <base64(<authData JSON>:::<signature>)>
 ```
 
-Authenticated endpoints will return a `401 Unauthorized` with an authentication challenge if credentials are invalid or missing.
+`authData` is a JSON object:
+
+```typescript
+{
+  instanceId: string // 64-char hex extension instance identifier
+  scriptPayload: string // P2PKH script payload (20-byte hex)
+  blockhash: string // Current chain checkpoint block hash
+  blockheight: string // Current chain checkpoint block height, as a string
+}
+```
+
+`signature` is a message signature over the `authData` JSON string, made with the key that owns `scriptPayload`. `blockhash` and `blockheight` must match the server's current chain checkpoint and the signature must verify against the address derived from `scriptPayload`, or the request is rejected.
+
+Unauthenticated requests receive a `401 Unauthorized` with an authentication challenge naming the expected checkpoint:
+
+```
+WWW-Authenticate: BlockDataSig blockhash=<hash> blockheight=<height>
+```
 
 ---
 
@@ -452,9 +469,9 @@ Retrieve a specific post.
 
 ---
 
-### GET /:platform/:profileId/:postId/:scriptPayload
+### GET /:platform/:profileId/:postId?scriptPayload=<scriptPayload>
 
-Retrieve a post with voter metadata (requires authentication).
+Retrieve a post with voter metadata. The wallet's `scriptPayload` is passed as a query parameter; without it, the same endpoint returns the base post.
 
 **Parameters:**
 | Name | Type | Required | Description |
@@ -462,14 +479,15 @@ Retrieve a post with voter metadata (requires authentication).
 | platform | ScriptChunkPlatformUTF8 | Yes | Social media platform |
 | profileId | string | Yes | Profile identifier |
 | postId | string | Yes | Post identifier |
-| scriptPayload | string | Yes | P2PKH script payload (20-byte hex) |
+| scriptPayload | string (query) | No | P2PKH script payload (20-byte hex); includes Vote-to-Reveal `postMeta` in the response |
 
-**Headers:**
-| Name | Value |
-|------|-------|
-| Authorization | `BlockDataSig blockhash=<hash>, blockheight=<height>` |
+**Returns:** `PostAPI` (with `postMeta` field when `scriptPayload` is provided)
 
-**Returns:** `PostAPI` (with `postMeta` field)
+**Example:**
+
+```http
+GET /api/v1/twitter/elonmusk/123456?scriptPayload=<scriptPayload>
+```
 
 ---
 
@@ -585,7 +603,7 @@ Retrieve wallet activity (requires authentication).
 **Headers:**
 | Name | Value |
 |------|-------|
-| Authorization | `BlockDataSig blockhash=<hash>, blockheight=<height>` |
+| Authorization | `<base64 auth payload>` (see [Authentication](#authentication)) |
 
 **Returns:** `VoterActivityAPI[]`
 
@@ -606,7 +624,7 @@ Retrieve wallet activity summary (requires authentication).
 **Headers:**
 | Name | Value |
 |------|-------|
-| Authorization | `BlockDataSig blockhash=<hash>, blockheight=<height>` |
+| Authorization | `<base64 auth payload>` (see [Authentication](#authentication)) |
 
 **Returns:** `VoterActivitySummary[]`
 
@@ -668,23 +686,27 @@ Content-Type: application/json
 
 ---
 
-### POST /instance/register (Not Implemented)
+### POST /instance
 
-Register a new extension instance. Currently commented out.
+Register an extension instance.
 
 **Request Body:**
 
 ```typescript
 {
-  instanceId: string // 64-char hex
+  instanceId: string // 64-char hex; must equal SHA-256 hex of `${runtimeId}:${startTime}:${nonce}` with a four-zero prefix
   createdAt: string // ISO date string
   runtimeId: string
-  startTime: string
-  nonce: number
-  scriptPayload: string // 20-byte hex
-  signature: string // Message signature
+  startTime: string // ISO date string
+  nonce: number // integer
+  scriptPayload: string // 20-byte hex P2PKH
+  signature: string // Message signature over instanceId, made with the scriptPayload key
 }
 ```
+
+The server recomputes `instanceId` from `runtimeId`, `startTime`, and `nonce` and rejects mismatches; `signature` must verify against the address derived from `scriptPayload`.
+
+**Returns:** `200 OK` echoing the request body on success; `400 Bad Request` with `{ error, params }` on validation or signature failure.
 
 ---
 
@@ -800,7 +822,3 @@ The API integrates with Temporal for background workflow execution. The followin
 
 - Maximum page size: 40 items
 - Values > 40 are clamped to 40
-
----
-
-_Generated from `/home/matthew/Documents/Code/rank-backend-ts/lib/api.ts`_
